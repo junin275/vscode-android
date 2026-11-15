@@ -1,5 +1,6 @@
 package com.vscode.android;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -56,4 +57,32 @@ public final class BootLog {
     }
 
     private BootLog() {}
+
+    /**
+     * Recursively deletes {@code root} and returns how many files it removed.
+     *
+     * Used before re-extracting a bundle whose version changed: extracting over the previous tree
+     * leaves every file the new bundle no longer ships, and code-server loads whatever it finds, so
+     * a stale mix is worse than either version. Symlinks are deleted, never followed.
+     */
+    static int deleteTree(File root) {
+        int[] n = {0};
+        deleteInto(root, n);
+        return n[0];
+    }
+
+    private static void deleteInto(File f, int[] n) {
+        if (f == null || !f.exists()) {
+            return;
+        }
+        File[] kids = f.listFiles();
+        if (kids != null) {
+            for (File k : kids) {
+                deleteInto(k, n);
+            }
+        }
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
+        n[0]++;
+    }
 }

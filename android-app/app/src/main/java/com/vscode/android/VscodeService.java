@@ -118,10 +118,22 @@ public class VscodeService extends Service {
 
             // ---- 3. unpack the dsh bundle ----
             File dsh = VscodeRuntime.csDir(this);
-            // v2: the bundle now carries the Android hard-link fallback for
-            // dsh-session-persistence-jsonl (SELinux denies link(2) in app data).
-            File marker = new File(dsh, ".extracted-vsl-v1");
+            // Bump this whenever the shipped `cs-bundle.zip` changes, or an upgrade keeps the
+            // previous tree: the old marker survives `pm install -r`, so the new bundle would
+            // never be unpacked and the app would silently keep running the old code-server.
+            //   v1: initial
+            //   v2: Android hard-link fallback for dsh-session-persistence-jsonl
+            //   v3: code-server 4.141.0 -> 4.145.2
+            final String bundleTag = ".extracted-vsl-v3";
+            File marker = new File(dsh, bundleTag);
             if (!marker.isFile()) {
+                // `cs` holds only the unpacked bundle -- the user's environment lives in
+                // files/home, a sibling that this never touches. Clearing it first matters:
+                // extracting over a 4.141 tree would leave thousands of stale files behind.
+                if (dsh.isDirectory()) {
+                    int removed = BootLog.deleteTree(dsh);
+                    BootLog.say("cleared previous bundle: " + removed + " files");
+                }
                 BootLog.say("extracting code-server bundle (this takes a moment)...");
                 long t0 = System.currentTimeMillis();
                 int n = ZipExtractor.extract(this, "cs-bundle.zip", dsh);
