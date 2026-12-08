@@ -38,6 +38,10 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-
 
+      - name: Setup Gradle Wrapper
+        working-directory: android-app
+        run: gradle wrapper --gradle-version 8.5
+
       - name: Make gradlew executable
         run: chmod +x android-app/gradlew
 
