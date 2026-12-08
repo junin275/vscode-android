@@ -303,14 +303,20 @@ public final class VscodeRuntime {
                 bin.getAbsolutePath(),
                 "--bind-addr", "127.0.0.1:" + (webPort = pickFreePort()), "--auth", "none",
                 // code-server's web client asks before opening an external site (the
-                // "Do you want code-server to open the external website?" dialog). Kimi Code's
-                // login is a device-code flow: it calls vscode.env.openExternal(verification URL)
-                // and only starts polling auth.kimi.com after that call resolves. With the dialog
-                // unanswered the call never resolves, the browser page can report success, and the
-                // extension still sits signed out. Trusting the two Kimi origins makes openExternal
-                // return immediately, so polling begins.
+                // "Do you want code-server to open the external website?" dialog). Extensions
+                // using device-code flow (Kimi Code, Codex, etc.) call vscode.env.openExternal
+                // with a verification URL and poll an auth endpoint after. If the dialog is
+                // unanswered the call never resolves and the extension stays signed out.
+                // Trusting known auth origins makes openExternal return immediately.
                 "--link-protection-trusted-domains", "https://www.kimi.com",
-                "--link-protection-trusted-domains", "https://auth.kimi.com");
+                "--link-protection-trusted-domains", "https://auth.kimi.com",
+                "--link-protection-trusted-domains", "https://auth.openai.com",
+                "--link-protection-trusted-domains", "https://chat.openai.com",
+                "--link-protection-trusted-domains", "https://codex.openai.com",
+                "--link-protection-trusted-domains", "https://auth.codex.com",
+                "--link-protection-trusted-domains", "https://api.codex.com",
+                "--link-protection-trusted-domains", "https://github.com/login",
+                "--link-protection-trusted-domains", "https://github.com/login/oauth");
 
         ProcessBuilder pb = new ProcessBuilder(cmd);
         final int boundPort = webPort;
