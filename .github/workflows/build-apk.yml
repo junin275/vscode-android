@@ -68,12 +68,19 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           # Download and extract Termux Node.js (bionic/arm64) 
-          # This provides the Node.js runtime compiled for Android (bionic libc)
-          NODE_DEB_URL="https://github.com/termux/termux-packages/releases/download/terminal-emulator-v2.0.0/node_20.18.0_arm64.deb"
+          # Use Termux package repository - stable nodejs package
+          NODE_DEB_URL="https://packages.termux.dev/apt/termux-main/pool/main/n/nodejs/nodejs_20.18.0_arm64.deb"
           
           echo "Downloading Termux Node.js..."
           mkdir -p android-app/app/src/main/assets
-          wget -q "${NODE_DEB_URL}" -O node.deb
+          wget -q "${NODE_DEB_URL}" -O node.deb || {
+            echo "Failed to download from packages.termux.dev, trying GitHub releases..."
+            # Fallback to GitHub releases
+            wget -q "https://github.com/termux/termux-packages/releases/download/nodejs-20.18.0/nodejs_20.18.0_arm64.deb" -O node.deb || {
+              echo "ERROR: Could not download Node.js package"
+              exit 1
+            }
+          }
           
           # Extract .deb using ar and tar
           mkdir -p node_extract
