@@ -103,6 +103,7 @@ jobs:
           ./configure \
             --dest-cpu=arm64 \
             --dest-os=android \
+            --with-android-ndk="${ANDROID_HOME}/ndk/27.2.12479018" \
             --without-intl \
             --without-npm \
             --without-node-snapshot \
