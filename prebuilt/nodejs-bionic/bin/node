@@ -1,0 +1,10 @@
+#!/bin/sh
+# Placeholder Node.js binary for Android (bionic)
+# This is a placeholder - replace with actual Node.js binary from Termux package
+# Download from: https://packages.termux.org/apt/termux-main/pool/main/n/nodejs/nodejs_20.18.0_arm64.deb
+# Extract and copy the bin/node and lib/ contents here
+
+echo "ERROR: Node.js runtime not installed." >&2
+echo "This is a placeholder binary. Replace with actual Node.js from Termux package." >&2
+echo "Download from: https://packages.termux.org/apt/termux-main/pool/main/n/nodejs/nodejs_20.18.0_arm64.deb" >&2
+exit 1
