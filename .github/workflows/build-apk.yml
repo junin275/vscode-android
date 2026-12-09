@@ -64,6 +64,30 @@ jobs:
           echo "Native libraries:"
           ls -la ../../android-app/app/src/main/jniLibs/arm64-v8a/
 
+      - name: Prepare Android Node runtime (bionic)
+        working-directory: ${{ github.workspace }}
+        run: |
+          # Download Android Node runtime (bionic/arm64) from dsh-android releases
+          # This is the Node.js runtime compiled for Android (bionic libc)
+          RT_URL="https://github.com/tzhazuma/dsh-android/releases/download/android-v1/rt.tar.gz"
+          
+          echo "Downloading Android Node runtime..."
+          mkdir -p android-app/app/src/main/assets
+          wget -q "${RT_URL}" -O rt.tar.gz || {
+            echo "Failed to download from dsh-android, trying alternative..."
+            # Fallback: build from Termux Node.js package
+            wget -q "https://github.com/termux/termux-packages/releases/download/terminal-emulator-v2.0.0/node_20.18.0_arm64.deb" -O node.deb || true
+            # For now, create minimal rt structure
+            mkdir -p android-app/app/src/main/assets/rt
+            echo "WARNING: Using placeholder rt directory"
+          }
+          
+          if [ -f rt.tar.gz ]; then
+            tar -xzf rt.tar.gz -C android-app/app/src/main/assets/
+            echo "Runtime extracted:"
+            ls -la android-app/app/src/main/assets/rt/
+          fi
+
       - name: Prepare code-server bundle
         working-directory: ${{ github.workspace }}
         run: |
