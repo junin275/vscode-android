@@ -46,8 +46,8 @@ jobs:
         run: chmod +x android-app/gradlew
 
       - name: Build native elfdetect library
+        working-directory: ${{ github.workspace }}
         run: |
-          cd /root/projects/vscode/vscode-android
           mkdir -p android-app/app/src/main/jniLibs/arm64-v8a
           # Copy existing prebuilt libraries
           cp prebuilt/pty.node android-app/app/src/main/jniLibs/arm64-v8a/libpty.so
