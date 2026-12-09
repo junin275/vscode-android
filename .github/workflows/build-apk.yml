@@ -64,6 +64,34 @@ jobs:
           echo "Native libraries:"
           ls -la ../../android-app/app/src/main/jniLibs/arm64-v8a/
 
+      - name: Prepare code-server bundle
+        working-directory: ${{ github.workspace }}
+        run: |
+          # Download code-server 4.145.2 linux-arm64
+          CODESERVER_VERSION="4.145.2"
+          CS_TAR="code-server-${CODESERVER_VERSION}-linux-arm64.tar.gz"
+          CS_URL="https://github.com/coder/code-server/releases/download/v${CODESERVER_VERSION}/${CS_TAR}"
+          
+          echo "Downloading code-server ${CODESERVER_VERSION}..."
+          wget -q "${CS_URL}" -O "${CS_TAR}"
+          
+          # Extract to stage/cs
+          rm -rf stage
+          mkdir -p stage
+          tar -xzf "${CS_TAR}" -C stage
+          mv "stage/code-server-${CODESERVER_VERSION}-linux-arm64" stage/cs
+          
+          # Create cs-bundle.zip from INSIDE cs directory (critical: no cs/ prefix in zip)
+          cd stage/cs
+          zip -r ../../android-app/app/src/main/assets/cs-bundle.zip . -q
+          cd ../..
+          
+          echo "Bundle created:"
+          ls -la android-app/app/src/main/assets/cs-bundle.zip
+          
+          # Verify bundle structure (should NOT have cs/ prefix)
+          unzip -l android-app/app/src/main/assets/cs-bundle.zip | head -20
+
       - name: Build Release APK
         working-directory: android-app
         run: ./gradlew assembleRelease --no-daemon
