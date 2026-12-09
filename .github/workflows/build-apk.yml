@@ -99,6 +99,9 @@ jobs:
           export AR="${TOOLCHAIN}/bin/llvm-ar"
           export STRIP="${TOOLCHAIN}/bin/llvm-strip"
           
+          # Set GYP_DEFINES for android_ndk_path (required by node.gyp)
+          export GYP_DEFINES="android_ndk_path=${ANDROID_HOME}/ndk/27.2.12479018"
+          
           # Configure for Android (bionic libc)
           ./configure \
             --dest-cpu=arm64 \
