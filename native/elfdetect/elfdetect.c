@@ -228,7 +228,7 @@ ElfInfo *elfdetect_analyze(const char *path, LibraryCheckCallback check_cb, void
 
         for (int i = 0; i < hdr->e_phnum; i++) {
             if (phdr[i].p_type == PT_DYNAMIC) {
-                dyn = (Elf32_Dyn *)((char *)map + phdr[i].p_voffset);
+                dyn = (Elf32_Dyn *)((char *)map + phdr[i].p_offset);
                 break;
             }
         }
