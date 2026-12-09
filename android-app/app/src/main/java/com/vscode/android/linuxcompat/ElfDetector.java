@@ -38,7 +38,7 @@ public final class ElfDetector {
 
     private ElfDetector() {}
 
-    public static ElfInfo analyze(@NonNull Context ctx, @NonNull File file) {
+    public static ElfInfo analyze(Context ctx, File file) {
         String absPath = file.getAbsolutePath();
         ElfInfo cached = cache.get(absPath);
         if (cached != null) return cached;
@@ -61,7 +61,7 @@ public final class ElfDetector {
         }
     }
 
-    public static ElfInfo analyze(@NonNull Context ctx, @NonNull String path) {
+    public static ElfInfo analyze(Context ctx, String path) {
         return analyze(ctx, new File(path));
     }
 

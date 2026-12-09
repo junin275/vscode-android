@@ -1,8 +1,7 @@
 package com.vscode.android.linuxcompat;
 
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import java.util.List;
+import java.util.Objects;
 
 public final class ElfInfo {
     public enum ElfClass { NONE, ELF32, ELF64 }
@@ -11,51 +10,49 @@ public final class ElfInfo {
     public enum LibcType { UNKNOWN, GLIBC, BIONIC, MUSL }
 
     public static final class Library {
-        @NonNull public final String name;
-        @Nullable public final String path;
+        public final String name;
+        public final String path;
         public final boolean found;
 
-        public Library(@NonNull String name, @Nullable String path, boolean found) {
-            this.name = name;
+        public Library(String name, String path, boolean found) {
+            this.name = Objects.requireNonNull(name, "name");
             this.path = path;
             this.found = found;
         }
 
-        @NonNull
         @Override
         public String toString() {
             return name + (found ? " (found" + (path != null ? " at " + path : "") + ")" : " (MISSING)");
         }
     }
 
-    @NonNull public final ElfClass elfClass;
-    @NonNull public final ElfType elfType;
-    @NonNull public final ElfMachine elfMachine;
-    @Nullable public final String interpreter;
-    @NonNull public final List<Library> needed;
-    @Nullable public final String rpath;
-    @Nullable public final String runpath;
-    @NonNull public final LibcType libc;
+    public final ElfClass elfClass;
+    public final ElfType elfType;
+    public final ElfMachine elfMachine;
+    public final String interpreter;
+    public final List<Library> needed;
+    public final String rpath;
+    public final String runpath;
+    public final LibcType libc;
     public final boolean compatible;
-    @Nullable public final String error;
+    public final String error;
 
-    public ElfInfo(@NonNull ElfClass elfClass, @NonNull ElfType elfType, @NonNull ElfMachine elfMachine,
-                   @Nullable String interpreter, @NonNull List<Library> needed,
-                   @Nullable String rpath, @Nullable String runpath,
-                   @NonNull LibcType libc, boolean compatible, @Nullable String error) {
-        this.elfClass = elfClass;
-        this.elfType = elfType;
-        this.elfMachine = elfMachine;
+    public ElfInfo(ElfClass elfClass, ElfType elfType, ElfMachine elfMachine,
+                   String interpreter, List<Library> needed,
+                   String rpath, String runpath,
+                   LibcType libc, boolean compatible, String error) {
+        this.elfClass = Objects.requireNonNull(elfClass, "elfClass");
+        this.elfType = Objects.requireNonNull(elfType, "elfType");
+        this.elfMachine = Objects.requireNonNull(elfMachine, "elfMachine");
         this.interpreter = interpreter;
-        this.needed = needed;
+        this.needed = Objects.requireNonNull(needed, "needed");
         this.rpath = rpath;
         this.runpath = runpath;
-        this.libc = libc;
+        this.libc = Objects.requireNonNull(libc, "libc");
         this.compatible = compatible;
         this.error = error;
     }
 
-    @NonNull
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();
