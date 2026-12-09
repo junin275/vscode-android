@@ -106,6 +106,22 @@ public class VscodeService extends Service {
             }
             chmodTree(rt);
 
+            // ---- 1b. install Node.js binary (from Termux) as libnode.so in nativeLibraryDir ----
+            File nodeSrc = new File(rt, "bin/node");
+            File nodeDst = new File(nld, "libnode.so");
+            if (nodeSrc.isFile()) {
+                try {
+                    java.nio.file.Files.copy(nodeSrc.toPath(), nodeDst.toPath(),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    nodeDst.setExecutable(true, false);
+                    BootLog.say("installed Node.js as libnode.so: " + nodeDst.getAbsolutePath());
+                } catch (Exception e) {
+                    BootLog.say("failed to install Node.js: " + e);
+                }
+            } else {
+                BootLog.say("WARNING: Node.js binary not found at " + nodeSrc);
+            }
+
             // ---- 2. prove we can exec the bundled Node runtime ----
             File node = new File(nld, "libnode.so");
             BootLog.say("node=" + node + " exists=" + node.exists() + " canExec=" + node.canExecute());

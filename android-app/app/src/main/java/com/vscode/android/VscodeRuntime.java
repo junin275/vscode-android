@@ -283,6 +283,22 @@ public final class VscodeRuntime {
     public static Process startWeb(Context ctx, File nativeLibraryDir, Listener listener) throws Exception {
         File files = ctx.getFilesDir();
         File node = new File(nativeLibraryDir, "libnode.so");
+        
+        // Fallback: if libnode.so not in nativeLibraryDir, copy from extracted rt directory
+        if (!node.isFile()) {
+            File nodeSrc = new File(rtDir(ctx), "bin/node");
+            if (nodeSrc.isFile()) {
+                try {
+                    java.nio.file.Files.copy(nodeSrc.toPath(), node.toPath(),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    node.setExecutable(true, false);
+                    LogFile.log(TAG, "installed Node.js as libnode.so (fallback): " + node.getAbsolutePath());
+                } catch (Exception e) {
+                    LogFile.log(TAG, "failed to install Node.js (fallback): " + e);
+                }
+            }
+        }
+        
         File rt = rtDir(ctx);
         File dsh = csDir(ctx);
         File bin = new File(dsh, "out/node/entry.js");
