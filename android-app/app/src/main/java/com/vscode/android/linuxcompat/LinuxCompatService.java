@@ -8,6 +8,8 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
+import java.lang.reflect.Method;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.Map;
@@ -18,15 +20,24 @@ import java.util.concurrent.TimeUnit;
 
 public final class LinuxCompatService {
     private static final String TAG = "LinuxCompatService";
-    private static final String SOCKET_NAME = "linux-compat.sock";
-    private static final int MAX_MESSAGE_SIZE = 1024 * 1024; // 1MB
+    private static final int PORT = 54321; // Localhost port for communication
 
     private final Context context;
     private final LinuxCompatManager manager;
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private ServerSocket serverSocket;
     private volatile boolean running = false;
-    private final Map<Integer, Process> activeProcesses = new ConcurrentHashMap<>();
+    private final Map<Long, Process> activeProcesses = new ConcurrentHashMap<>();
+
+    private static Method processPidMethod;
+
+    static {
+        try {
+            processPidMethod = Process.class.getMethod("pid");
+        } catch (NoSuchMethodException e) {
+            Log.w(TAG, "Process.pid() not available, using fallback");
+        }
+    }
 
     public LinuxCompatService(Context context) {
         this.context = context.getApplicationContext();
@@ -37,14 +48,11 @@ public final class LinuxCompatService {
         if (running) return;
         running = true;
 
-        File socketFile = new File(context.getFilesDir(), SOCKET_NAME);
-        if (socketFile.exists()) socketFile.delete();
-
         executor.execute(() -> {
             try {
                 serverSocket = new ServerSocket();
-                serverSocket.bind(new java.net.InetSocketAddress(socketFile.getAbsolutePath()));
-                Log.i(TAG, "LinuxCompatService listening on " + socketFile.getAbsolutePath());
+                serverSocket.bind(new InetSocketAddress("127.0.0.1", PORT));
+                Log.i(TAG, "LinuxCompatService listening on 127.0.0.1:" + PORT);
 
                 while (running) {
                     try {
@@ -69,6 +77,18 @@ public final class LinuxCompatService {
         try {
             executor.awaitTermination(5, TimeUnit.SECONDS);
         } catch (InterruptedException ignored) {}
+    }
+
+    private long getProcessPid(Process process) {
+        if (processPidMethod != null) {
+            try {
+                return (Long) processPidMethod.invoke(process);
+            } catch (Exception e) {
+                Log.w(TAG, "Failed to get PID via reflection", e);
+            }
+        }
+        // Fallback: use hashCode as identifier
+        return process.hashCode();
     }
 
     private void handleClient(Socket client) {
@@ -97,9 +117,6 @@ public final class LinuxCompatService {
     }
 
     private void handleRequest(String line, OutputStreamWriter out) throws Exception {
-        // Parse JSON request
-        // { "id": 1, "type": "execute", "binary": "/path/to/bin", "args": [], "options": {} }
-        // For simplicity, using manual parsing - in production use a JSON library
         int id = extractId(line);
         if (id == -1) {
             sendError(out, id, "Invalid request format");
@@ -129,8 +146,6 @@ public final class LinuxCompatService {
     }
 
     private void handleExecute(String json, int id, OutputStreamWriter out) throws Exception {
-        // Extract binary, args, options from JSON
-        // Simplified parsing - in production use JSON library
         String binary = extractString(json, "binary");
         String[] args = extractStringArray(json, "args");
         String cwd = extractString(json, "cwd");
@@ -143,7 +158,6 @@ public final class LinuxCompatService {
 
         File binaryFile = new File(binary);
         if (!binaryFile.isAbsolute()) {
-            // Try to resolve
             binaryFile = new File("/system/bin", binary);
             if (!binaryFile.exists()) binaryFile = new File("/system/xbin", binary);
         }
@@ -160,16 +174,17 @@ public final class LinuxCompatService {
                 .build();
 
         Process process = runtime.execute(request);
-        activeProcesses.put(process.pid(), process);
+        long pid = getProcessPid(process);
+        activeProcesses.put(pid, process);
 
-        // Respond with process info
-        String response = String.format("{\"id\":%d,\"pid\":%d,\"rerouted\":true}", id, process.pid());
+        String response = String.format("{\"id\":%d,\"pid\":%d,\"rerouted\":true}", id, pid);
         out.write(response + "\n");
     }
 
     private void handleKill(String json, int id, OutputStreamWriter out) {
-        int pid = extractInt(json, "pid", -1);
-        String signal = extractString(json, "signal", "SIGTERM");
+        long pid = extractLong(json, "pid", -1);
+        String signal = extractString(json, "signal");
+        if (signal == null || signal.isEmpty()) signal = "SIGTERM";
 
         Process process = activeProcesses.get(pid);
         if (process != null) {
@@ -186,14 +201,19 @@ public final class LinuxCompatService {
         int start = json.indexOf(search);
         if (start == -1) return null;
         start += search.length();
-        if (json.charAt(start) == '"') {
+        if (start < json.length() && json.charAt(start) == '"') {
             start++;
             int end = json.indexOf('"', start);
-            return json.substring(start, end);
+            return end > start ? json.substring(start, end) : "";
         }
         int end = json.indexOf(',', start);
         if (end == -1) end = json.indexOf('}', start);
-        return json.substring(start, end).trim();
+        return end > start ? json.substring(start, end).trim() : "";
+    }
+
+    private String extractString(String json, String key, String defaultValue) {
+        String val = extractString(json, key);
+        return val != null ? val : defaultValue;
     }
 
     private String[] extractStringArray(String json, String key) {
@@ -220,16 +240,6 @@ public final class LinuxCompatService {
         if (val == null) return defaultValue;
         try {
             return Long.parseLong(val);
-        } catch (NumberFormatException e) {
-            return defaultValue;
-        }
-    }
-
-    private int extractInt(String json, String key, int defaultValue) {
-        String val = extractString(json, key);
-        if (val == null) return defaultValue;
-        try {
-            return Integer.parseInt(val);
         } catch (NumberFormatException e) {
             return defaultValue;
         }
