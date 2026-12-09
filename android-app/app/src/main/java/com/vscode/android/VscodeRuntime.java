@@ -2,6 +2,9 @@ package com.vscode.android;
 
 import android.content.Context;
 
+import com.vscode.android.linuxcompat.LinuxCompatManager;
+import com.vscode.android.linuxcompat.LinuxCompatService;
+
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -285,6 +288,11 @@ public final class VscodeRuntime {
         File bin = new File(dsh, "out/node/entry.js");
         if (!bin.isFile()) throw new IllegalStateException("dsh entry missing: " + bin);
 
+        // Initialize Linux Compatibility Layer
+        LinuxCompatManager.getInstance().initialize(ctx);
+        LinuxCompatService compatService = new LinuxCompatService(ctx);
+        compatService.start();
+
         // Node reports process.platform === "android", which the server refuses:
         //   Error: Platform not supported   (ptyHostMain.js)
         // Android's userland is close enough to Linux that reporting "linux" is correct for
@@ -296,10 +304,25 @@ public final class VscodeRuntime {
                     + " catch (e) {}\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
         } catch (Exception ignored) {
         }
+
+        // Inject Linux Compatibility Layer hook into extension host
+        File compatHook = new File(files, "linux-compat-hook.js");
+        if (!compatHook.exists()) {
+            try (java.io.FileOutputStream w = new java.io.FileOutputStream(compatHook)) {
+                java.io.InputStream in = ctx.getAssets().open("linux-compat-hook.js");
+                byte[] buffer = new byte[8192];
+                int len;
+                while ((len = in.read(buffer)) > 0) {
+                    w.write(buffer, 0, len);
+                }
+            }
+        }
+
         List<String> cmd = Exec.cmd(
                 node.getAbsolutePath(),
                 "--expose-internals",
                 "--require", platfix.getAbsolutePath(),
+                "--require", compatHook.getAbsolutePath(),
                 bin.getAbsolutePath(),
                 "--bind-addr", "127.0.0.1:" + (webPort = pickFreePort()), "--auth", "none",
                 // code-server's web client asks before opening an external site (the
@@ -358,6 +381,7 @@ public final class VscodeRuntime {
         tOut.start();
         tErr.start();
 
+        final LinuxCompatService compatServiceFinal = compatService;
         Thread waiter = new Thread(() -> {
             try {
                 int rc = p.waitFor();
@@ -365,6 +389,8 @@ public final class VscodeRuntime {
                 out.close();
                 if (listener != null) listener.onExit(rc);
             } catch (Exception ignored) {
+            } finally {
+                compatServiceFinal.stop();
             }
         }, "dsh-wait");
         waiter.setDaemon(true);
