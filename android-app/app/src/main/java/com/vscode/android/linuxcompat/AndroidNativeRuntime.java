@@ -8,6 +8,7 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStreamReader;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 public final class AndroidNativeRuntime implements Runtime {
     private static final String TAG = "AndroidNativeRuntime";
@@ -107,7 +108,7 @@ public final class AndroidNativeRuntime implements Runtime {
         stderrDrainer.start();
 
         try {
-            boolean finished = process.waitFor(request.getTimeoutMs());
+            boolean finished = process.waitFor(request.getTimeoutMs(), TimeUnit.MILLISECONDS);
             if (!finished) {
                 process.destroyForcibly();
                 throw new RuntimeException("Process timed out after " + request.getTimeoutMs() + "ms");

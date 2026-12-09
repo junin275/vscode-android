@@ -4,6 +4,8 @@ import android.content.Context;
 import android.util.Log;
 
 import java.io.File;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 public final class ProotRuntime implements Runtime {
     private static final String TAG = "ProotRuntime";
@@ -16,12 +18,10 @@ public final class ProotRuntime implements Runtime {
     private File prootBinary;
     private File filesDir;
 
-
     @Override
     public String getId() {
         return "proot-ubuntu";
     }
-
 
     @Override
     public String getName() {
@@ -30,7 +30,6 @@ public final class ProotRuntime implements Runtime {
 
     @Override
     public boolean supports(ElfInfo info) {
-        // PRoot can run anything, but we use it as last resort
         return true;
     }
 
@@ -41,14 +40,12 @@ public final class ProotRuntime implements Runtime {
         this.prootDir = new File(filesDir, PROOT_DIR_NAME);
         this.rootfsDir = new File(filesDir, ROOTFS_DIR_NAME);
 
-        // Check if proot binary exists
         this.prootBinary = new File(prootDir, "bin/proot");
         if (!prootBinary.exists()) {
             Log.w(TAG, "PRoot binary not found at " + prootBinary);
             return;
         }
 
-        // Check if rootfs exists
         if (!rootfsDir.exists() || !new File(rootfsDir, "bin/bash").exists()) {
             Log.w(TAG, "Ubuntu rootfs not found at " + rootfsDir);
             return;
@@ -64,20 +61,17 @@ public final class ProotRuntime implements Runtime {
         return prepared && prootBinary != null && prootBinary.exists() && rootfsDir != null && rootfsDir.exists();
     }
 
-
     @Override
     public RuntimeInfo getInfo() {
         long size = 0;
         if (rootfsDir != null && rootfsDir.exists()) {
-            // Estimate size
-            size = 500 * 1024 * 1024; // ~500MB for Ubuntu rootfs
+            size = 500 * 1024 * 1024;
         }
         return new RuntimeInfo(getId(), getName(), "Ubuntu 22.04+",
                 rootfsDir != null ? rootfsDir.getAbsolutePath() : "unknown",
                 isAvailable(), size,
                 prepared ? null : "PRoot binary or rootfs not installed");
     }
-
 
     @Override
     public Process execute(ExecRequest request) throws Exception {
@@ -87,11 +81,9 @@ public final class ProotRuntime implements Runtime {
         File cwd = request.getWorkingDirectory();
         Map<String, String> env = request.getEnvironment();
 
-        // Build proot command
-        // proot -0 -r <rootfs> -b <bind mounts> -- <command>
         StringBuilder prootCmd = new StringBuilder();
         prootCmd.append(prootBinary.getAbsolutePath());
-        prootCmd.append(" -0"); // No root required
+        prootCmd.append(" -0");
         prootCmd.append(" -r ").append(rootfsDir.getAbsolutePath());
         prootCmd.append(" -b ").append(filesDir.getAbsolutePath()).append(":/workspace");
         prootCmd.append(" -b /system:/system");
@@ -100,12 +92,10 @@ public final class ProotRuntime implements Runtime {
         prootCmd.append(" -b /sys:/sys");
         prootCmd.append(" --");
 
-        // Add the actual command
         for (String arg : cmd) {
             prootCmd.append(" ").append(escapeArg(arg));
         }
 
-        // Execute via shell
         String[] fullCmd = {"/system/bin/sh", "-c", prootCmd.toString()};
 
         ProcessBuilder pb = new ProcessBuilder(fullCmd);
@@ -127,7 +117,7 @@ public final class ProotRuntime implements Runtime {
         stderrDrainer.start();
 
         try {
-            boolean finished = process.waitFor(request.getTimeoutMs());
+            boolean finished = process.waitFor(request.getTimeoutMs(), TimeUnit.MILLISECONDS);
             if (!finished) {
                 process.destroyForcibly();
                 throw new RuntimeException("Process timed out after " + request.getTimeoutMs() + "ms");

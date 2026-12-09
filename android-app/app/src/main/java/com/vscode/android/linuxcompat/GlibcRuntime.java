@@ -8,6 +8,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 public final class GlibcRuntime implements Runtime {
     private static final String TAG = "GlibcRuntime";
@@ -159,7 +160,7 @@ public final class GlibcRuntime implements Runtime {
         stderrDrainer.start();
 
         try {
-            boolean finished = process.waitFor(request.getTimeoutMs());
+            boolean finished = process.waitFor(request.getTimeoutMs(), TimeUnit.MILLISECONDS);
             if (!finished) {
                 process.destroyForcibly();
                 throw new RuntimeException("Process timed out after " + request.getTimeoutMs() + "ms");
