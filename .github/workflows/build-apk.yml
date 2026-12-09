@@ -64,55 +64,60 @@ jobs:
           echo "Native libraries:"
           ls -la ../../android-app/app/src/main/jniLibs/arm64-v8a/
 
-      - name: Prepare Android Node runtime (bionic)
+      - name: Build Android Node.js (bionic)
         working-directory: ${{ github.workspace }}
         run: |
-          # Download and extract Termux Node.js (bionic/arm64) 
-          # Use Termux package repository - stable nodejs package
-          NODE_DEB_URL="https://packages.termux.dev/apt/termux-main/pool/main/n/nodejs/nodejs_20.18.0_arm64.deb"
+          # Build Node.js for Android (bionic) using NDK
+          # This is what the original dsh-android project does
+          echo "Building Node.js for Android (bionic)..."
           
-          echo "Downloading Termux Node.js..."
-          mkdir -p android-app/app/src/main/assets
-          wget -q "${NODE_DEB_URL}" -O node.deb || {
-            echo "Failed to download from packages.termux.dev, trying GitHub releases..."
-            # Fallback to GitHub releases
-            wget -q "https://github.com/termux/termux-packages/releases/download/nodejs-20.18.0/nodejs_20.18.0_arm64.deb" -O node.deb || {
-              echo "ERROR: Could not download Node.js package"
-              exit 1
-            }
-          }
+          NODE_VERSION="20.18.0"
+          NODE_SRC="node-v${NODE_VERSION}"
+          NODE_TAR="${NODE_SRC}.tar.gz"
+          NODE_URL="https://nodejs.org/dist/v${NODE_VERSION}/${NODE_TAR}"
           
-          # Extract .deb using ar and tar
-          mkdir -p node_extract
-          cd node_extract
-          ar x ../node.deb
-          tar -xzf data.tar.gz
+          echo "Downloading Node.js source..."
+          wget -q "${NODE_URL}" -O "${NODE_TAR}"
+          tar -xzf "${NODE_TAR}"
           
-          # Copy Node.js binaries and libraries to assets/rt/
-          # Termux package structure: data/data/com.termux/files/usr/bin/node, lib/
-          if [ -d "data/data/com.termux/files/usr" ]; then
-            cp -r data/data/com.termux/files/usr ../../android-app/app/src/main/assets/rt
-          elif [ -d "usr" ]; then
-            cp -r usr ../../android-app/app/src/main/assets/rt
-          else
-            echo "ERROR: Unexpected package structure"
-            find . -type f -name "node" | head -5
-            exit 1
-          fi
-          cd ..
+          # Configure for Android (bionic)
+          cd "${NODE_SRC}"
           
-          echo "Runtime extracted:"
-          ls -la android-app/app/src/main/assets/rt/
+          # Android NDK toolchain
+          TOOLCHAIN="${ANDROID_HOME}/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64"
+          export CC="${TOOLCHAIN}/bin/aarch64-linux-android24-clang"
+          export CXX="${TOOLCHAIN}/bin/aarch64-linux-android24-clang++"
+          export AR="${TOOLCHAIN}/bin/llvm-ar"
+          export STRIP="${TOOLCHAIN}/bin/llvm-strip"
           
-          # Verify Node.js binary exists and is executable
-          if [ -f android-app/app/src/main/assets/rt/bin/node ]; then
-            echo "Node.js binary found"
-            file android-app/app/src/main/assets/rt/bin/node
-          else
-            echo "ERROR: Node.js binary not found"
-            find android-app/app/src/main/assets/rt -type f | head -20
-            exit 1
-          fi
+          # Configure for Android (bionic libc)
+          ./configure \
+            --dest-cpu=arm64 \
+            --dest-os=android \
+            --without-intl \
+            --without-npm \
+            --without-node-snapshot \
+            --without-node-code-cache \
+            --without-report \
+            --without-inspector \
+            --shared-openssl \
+            --shared-zlib \
+            --with-intl=none \
+            --prefix=/tmp/node-android
+          
+          # Build
+          make -j$(nproc)
+          
+          # Install to temporary location
+          make install DESTDIR=/tmp/node-install
+          
+          # Copy to assets/rt/
+          mkdir -p ../../android-app/app/src/main/assets/rt
+          cp -r /tmp/node-install/tmp/node-android/* ../../android-app/app/src/main/assets/rt/
+          
+          echo "Node.js built and installed:"
+          ls -la ../../android-app/app/src/main/assets/rt/
+          file ../../android-app/app/src/main/assets/rt/bin/node
 
       - name: Prepare code-server bundle
         working-directory: ${{ github.workspace }}
