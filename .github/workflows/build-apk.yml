@@ -68,8 +68,12 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           # Build Node.js for Android (bionic) using NDK
-          # Install Python 3.11 first (Node.js configure requires Python <= 3.13)
-          sudo apt-get update && sudo apt-get install -y python3.11 python3.11-dev
+          # Install Python 3.11 from deadsnakes PPA (Node.js configure requires Python <= 3.13)
+          sudo apt-get update
+          sudo apt-get install -y software-properties-common
+          sudo add-apt-repository -y ppa:deadsnakes/ppa
+          sudo apt-get update
+          sudo apt-get install -y python3.11 python3.11-dev
           sudo update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1
           sudo update-alternatives --install /usr/bin/python python /usr/bin/python3.11 1
           
