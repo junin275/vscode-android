@@ -178,21 +178,29 @@ public final class LinuxCompatService {
         activeProcesses.put(pid, process);
 
         String response = String.format("{\"id\":%d,\"pid\":%d,\"rerouted\":true}", id, pid);
-        out.write(response + "\n");
+        try {
+            out.write(response + "\n");
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to send execute response", e);
+        }
     }
 
     private void handleKill(String json, int id, OutputStreamWriter out) {
-        long pid = extractLong(json, "pid", -1);
-        String signal = extractString(json, "signal");
-        if (signal == null || signal.isEmpty()) signal = "SIGTERM";
+        try {
+            long pid = extractLong(json, "pid", -1);
+            String signal = extractString(json, "signal");
+            if (signal == null || signal.isEmpty()) signal = "SIGTERM";
 
-        Process process = activeProcesses.get(pid);
-        if (process != null) {
-            process.destroyForcibly();
-            activeProcesses.remove(pid);
-            sendSuccess(out, id);
-        } else {
-            sendError(out, id, "Process not found");
+            Process process = activeProcesses.get(pid);
+            if (process != null) {
+                process.destroyForcibly();
+                activeProcesses.remove(pid);
+                sendSuccess(out, id);
+            } else {
+                sendError(out, id, "Process not found");
+            }
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to send kill response", e);
         }
     }
 
